@@ -2,10 +2,12 @@
 
 # ANSI color codes (disabled if output is redirected or NO_COLOR is set)
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  YELLOW=$'\033[1;33m'
   RED=$'\033[0;31m'
   GREEN=$'\033[0;32m'
   NC=$'\033[0m'
 else
+  YELLOW=''
   RED=''
   GREEN=''
   NC=''
@@ -83,7 +85,7 @@ for repo in "${targets[@]}"; do
     if [ ${#reasons[@]} -gt 0 ]; then
       # Join reasons with commas
       details=$(IFS=', '; echo "${reasons[*]}")
-      printf "[%sDIRTY - %s%s] %s\n" "$RED" "$details" "$NC" "$repo"
+      printf "[%sDIRTY - %s%s] %s\n" "$YELLOW" "$details" "$NC" "$repo"
       exit 1
     else
       printf "[%sCLEAN%s] %s\n" "$GREEN" "$NC" "$repo"
