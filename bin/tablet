@@ -5,7 +5,8 @@ export PATH="/opt/android-sdk/platform-tools:/opt/android-sdk/cmdline-tools/late
 
 # 6666 is the custom network port on the tablet for wireless ADB
 ADB_CONNECT_PORT=6666
-MAX_SIZE=1920
+#MAX_SIZE=1920
+MAX_SIZE=2048
 TABLET_IP="${1:-192.168.86.105}"
 TARGET_DEVICE="$TABLET_IP:$ADB_CONNECT_PORT"
 
@@ -83,7 +84,7 @@ if [ "$connected" = true ]; then
     echo "[+] Launching optimized high-res scrcpy with physical screen blackout..."
     scrcpy -s "$TARGET_DEVICE" \
        -m $MAX_SIZE \
-       --window-height=1300 \
+       --window-height=1650 \
        --turn-screen-off \
        --no-cleanup \
        --video-encoder=c2.android.avc.encoder \
