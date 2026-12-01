@@ -561,8 +561,8 @@ sub ProcessMsgs ($$$) {
       $msgInfo{data} = inject_header ($msgInfo{data}, $spoof_res->{header});
     }
 
-    if ($spoof_res && $spoof_res->{action} eq 'reject') {
-      $log->msg ("Display-name spoof rejected for $msgInfo{sender} - $spoof_res->{header}");
+    if ($spoof_res && ($spoof_res->{action} eq 'reject' || $spoof_res->{action} eq 'quarantine')) {
+      $log->msg ("Display-name spoof held ($spoof_res->{action}) for $msgInfo{sender} - $spoof_res->{header}");
 
       my $cc_target = ($opts{cc_auth_fail} && $user_email) ? $user_email : undef;
 
@@ -576,7 +576,7 @@ sub ProcessMsgs ($$$) {
       );
 
       next;
-    } elsif ($spoof_res && ($spoof_res->{action} eq 'quarantine' || $spoof_res->{action} eq 'warn')) {
+    } elsif ($spoof_res && $spoof_res->{action} eq 'warn') {
       $log->msg ("Display-name spoof check ($spoof_res->{status}) for $msgInfo{sender} - $spoof_res->{header}");
       $auth_report = $spoof_res->{header};
     }

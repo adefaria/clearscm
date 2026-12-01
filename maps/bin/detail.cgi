@@ -61,7 +61,7 @@ my %types = (
   'registered' => ['Registered report', ''],
   'returned'    => ['Returned report',       ''],
   'auth_failed' => ['Authentication Failed', 'Emails rejected due to SPF/DKIM/DMARC failures'],
-  'spoof'       => ['Display-Name Spoof',    'Emails rejected due to display-name spoofing or brand impersonation']
+  'spoof'       => ['Display-Name Spoof',    'Emails held due to display-name spoofing or brand impersonation']
 );
 
 sub formatRule($) {

@@ -3132,8 +3132,10 @@ sub AuthFailMsg(%) {
 sub SpoofMsg(%) {
   my (%params) = @_;
 
-  # SpoofMsg logs display-name spoof rejections under type='spoof' and forwards
-  # the incident to SpamCop without generating backscatter.
+  # SpoofMsg quarantines display-name spoof emails under type='spoof' and saves
+  # the message in MAPS.email so the user can inspect, rescue/whitelist (e.g.
+  # corporate rebrand or ESP misconfiguration), nulllist, or report phishing,
+  # without sending register backscatter.
   CheckParms (['userid', 'sender', 'subject', 'data'], \%params);
 
   my $spoof_report = $params{spoof_report} // $params{auth_report} // 'unknown';
@@ -3145,7 +3147,7 @@ sub SpoofMsg(%) {
     message => "Display-name spoof [$spoof_report]",
   );
 
-  SubmitToSpamCop ($params{data});
+  SaveMsg ($params{sender}, $params{subject}, $params{data}, $params{userid});
 
   return;
 }    # SpoofMsg

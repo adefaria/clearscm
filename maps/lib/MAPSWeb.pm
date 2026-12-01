@@ -64,6 +64,8 @@ sub ParseEmail(@) {
       $header{date} = $1;
     } elsif (/^To:\s*(.*)/i) {
       $header{to} = $1;
+    } elsif (/^X-MAPS-Spoof-Check:\s*((?:FAIL|WARN).*)/i) {
+      $header{Spoof} = $1;
     } elsif (/^Content-Transfer-Encoding: base64/) {
       $header{base64} = 1;
     }    # if
@@ -161,10 +163,10 @@ s/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6})/<a href="mailto:$1" style="t
         $js_sender =~ s/'/\\'/g;
         $str .= qq{ &nbsp;<button id="report-phishing-btn" onclick="confirmReportPhishing('$js_sender')" class="modal-btn" style="background-color: #4285f4; color: white; border: none; margin: 0 0 0 10px; padding: 4px 12px; border-radius: 5px; font-size: 0.85em; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">Report Phishing</button>};
       }
-    } elsif ($_ =~ /^X-MAPS-Spoof-Check$/i) {
-      my $safe_str = escapeHTML ($str);
+    } elsif ($_ =~ /^(?:X-MAPS-Spoof-Check|Spoof)$/i) {
+      my $safe_str = $str;
       if ($str =~ /^\s*FAIL/i) {
-        $str = qq{<span style="background:#fce8e6; color:#a50e0e; padding:2px 8px; border-radius:4px; font-weight:bold;">&#9888; Spoof: $safe_str</span>};
+        $str = qq{<span style="background:#fce8e6; color:#a50e0e; padding:2px 8px; border-radius:4px; font-weight:bold;">&#9888; $safe_str</span>};
       } elsif ($str =~ /^\s*WARN/i) {
         $str = qq{<span style="background:#fef7e0; color:#b06000; padding:2px 8px; border-radius:4px; font-weight:bold;">&#9888; $safe_str</span>};
       }

@@ -27,7 +27,7 @@ use MAPS::Filter::DisplayNameSpoof qw(
   extract_non_noise_tokens
   inject_header
 );
-use MAPS qw(ReadMsg SeedDisplayNameDomain);
+use MAPS qw(DeleteEmail FindEmail GetEmail ReadMsg SeedDisplayNameDomain SpoofMsg);
 
 # Helper to create an isolated test DB handle (SQLite :memory: if installed,
 # otherwise an isolated MariaDB/MySQL TEMPORARY TABLE session that never touches
@@ -425,6 +425,40 @@ EOM
 
   require MAPSLog;
   ok((grep { $_ eq 'spoof' } @MAPSLog::Types), '@MAPSLog::Types includes dedicated spoof category');
+
+  require MAPSWeb;
+  my %parsed_hdr = MAPSWeb::ParseEmail(
+    'From: "Acme Corp" <alerts@new-acme-domain.io>',
+    'To: andrew@defaria.com',
+    'Subject: Domain Transition Notice',
+    'X-MAPS-Spoof-Check: FAIL (Layer 2: display_name="acme corp" expected="acme.com" got="new-acme-domain.io")',
+    '',
+  );
+  like($parsed_hdr{Spoof}, qr/^FAIL \(Layer 2:/, 'MAPSWeb::ParseEmail extracts X-MAPS-Spoof-Check header for display.cgi');
+
+  # Verify SpoofMsg holds the message in MAPS.email and logs type='spoof'
+  my $test_spoof_sender = 'spoof-hold-test-' . $$ . '@rebranded-corp.example';
+  eval {
+    SpoofMsg(
+      userid       => 'andrew',
+      sender       => $test_spoof_sender,
+      subject      => 'Corporate Domain Move Test',
+      spoof_report => 'X-MAPS-Spoof-Check: FAIL (Layer 2: test hold)',
+      data         => $injected,
+    );
+
+    FindEmail(userid => 'andrew', sender => $test_spoof_sender);
+    my $held_email = GetEmail();
+    ok($held_email && $held_email->{subject} eq 'Corporate Domain Move Test',
+      'SpoofMsg holds spoofed email in MAPS.email for inspection/whitelisting');
+
+    my $spoof_log_cnt = $MAPS::db->count('log', "userid='andrew' and type='spoof' and sender='$test_spoof_sender'");
+    is($spoof_log_cnt, 1, 'SpoofMsg logs entry under type=spoof');
+  };
+  my $spoof_test_err = $@;
+  DeleteEmail(userid => 'andrew', sender => $test_spoof_sender);
+  $MAPS::db->delete('log', "userid='andrew' and sender='$test_spoof_sender'");
+  is($spoof_test_err, '', 'SpoofMsg integration test ran cleanly without errors');
 }
 
 done_testing();
