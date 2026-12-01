@@ -93,7 +93,8 @@ create table log (
     "registered",
     "returned",
     "whitelist",
-    "auth_failed"
+    "auth_failed",
+    "spoof"
   ) not null,
   message        varchar (255) not null,
   key user_index (userid),

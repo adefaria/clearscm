@@ -37,6 +37,7 @@ our @EXPORT = qw (
 our @Types = (
   'nulllist',
   'auth_failed',
+  'spoof',
   'returned',
   'whitelist',
   'blacklist',

@@ -152,6 +152,7 @@ if ($action eq 'full_stats') {
   elsif ($req_type eq 'black')      {$req_type = 'blacklist';}
   elsif ($req_type eq 'null')       {$req_type = 'nulllist';}
   elsif ($req_type eq 'auth_failed'){$req_type = 'auth_failed';}
+  elsif ($req_type eq 'spoof')      {$req_type = 'spoof';}
 
   my @senders = MAPS::ReturnSenders (
     userid   => $userid,
@@ -190,9 +191,14 @@ if ($action eq 'full_stats') {
     }    # foreach
 
     my $auth_report;
-    $MAPS::db->find("log", "userid='$userid' and (type='returned' or type='auth_failed') and sender='$sender'", "message", "order by timestamp desc limit 1");
+    $MAPS::db->find(
+      "log",
+      "userid='$userid' and (type='returned' or type='auth_failed' or type='spoof') and sender='$sender'",
+      "message",
+      "order by timestamp desc limit 1"
+    );
     if (my $log_rec = $MAPS::db->getnext) {
-      if (($log_rec->{message} // "") =~ /\[(.*?(?:SPF|DKIM|DMARC).*?)\]/) {
+      if (($log_rec->{message} // "") =~ /\[(.*?(?:SPF|DKIM|DMARC|X-MAPS-Spoof-Check).*?)\]/i) {
         $auth_report = $1;
       }
     }

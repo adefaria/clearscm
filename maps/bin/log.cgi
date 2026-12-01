@@ -42,7 +42,11 @@ sub FormatTimestamp($) {
 sub GetEventBadge($) {
   my ($msg) = @_;
 
-  if ($msg =~ /auth\s*fail/i) {
+  if ($msg =~ /display-name spoof rejected|x-maps-spoof-check:\s*fail/i) {
+    return '<span style="background-color:#fce8e6; color:#a50e0e; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:11px;">Spoof</span>';
+  } elsif ($msg =~ /x-maps-spoof-check:\s*warn/i) {
+    return '<span style="background-color:#fef7e0; color:#b06000; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:11px;">Spoof Warn</span>';
+  } elsif ($msg =~ /auth\s*fail/i) {
     return '<span style="background-color:#ffe6e6; color:#cc0000; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:11px;">Auth Failure</span>';
   } elsif ($msg =~ /nulllist/i) {
     return '<span style="background-color:#fce8e6; color:#c5221f; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:11px;">Nulllist</span>';

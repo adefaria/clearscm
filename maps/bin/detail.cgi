@@ -59,8 +59,9 @@ my %types = (
   'nulllist'  => ['Discarded report', ''],
   'error'     => ['Error report',     'Errors detected'],
   'registered' => ['Registered report', ''],
-  'returned'    => ['Returned report',         ''],
-  'auth_failed'  => ['Authentication Failed',   'Emails rejected due to SPF/DKIM/DMARC failures']
+  'returned'    => ['Returned report',       ''],
+  'auth_failed' => ['Authentication Failed', 'Emails rejected due to SPF/DKIM/DMARC failures'],
+  'spoof'       => ['Display-Name Spoof',    'Emails rejected due to display-name spoofing or brand impersonation']
 );
 
 sub formatRule($) {
@@ -205,7 +206,7 @@ sub Body($) {
       -valign  => 'middle',
       -rowspan => $rowspan,
       }, (
-      (($type eq 'returned' || $type eq 'auth_failed') && @$msgs)
+      (($type eq 'returned' || $type eq 'auth_failed' || $type eq 'spoof') && @$msgs)
       ? a ({
           -href => "nuke.cgi?sender=$sender;next=$orig_next;type=$type"
             . ($date ? ";date=$date" : "")
@@ -230,11 +231,26 @@ sub Body($) {
     $heading = "?subject=$heading" if $heading;
 
     my $auth_badge = "";
-    if ($type eq "returned" || $type eq "auth_failed") {
-      $MAPS::db->find("log", "userid='$userid' and (type='returned' or type='auth_failed') and sender='$sender'", "message", "order by timestamp desc limit 1");
+    if ($type eq "returned" || $type eq "auth_failed" || $type eq "spoof") {
+      $MAPS::db->find(
+        "log",
+        "userid='$userid' and (type='returned' or type='auth_failed' or type='spoof') and sender='$sender'",
+        "message",
+        "order by timestamp desc limit 1"
+      );
       if (my $log_rec = $MAPS::db->getnext) {
         my $msg = $log_rec->{message} // "";
-        if ($msg =~ /\[(.*?(?:SPF|DKIM|DMARC).*?)\]/) {
+        if ($msg =~ /\[(X-MAPS-Spoof-Check:\s*(FAIL|WARN)\s*\((?:Layer\s*(\d+))?.*)\]/i) {
+          my ($spoof_str, $spoof_level, $layer_num) = ($1, uc($2), $3);
+          my $safe_tip = escapeHTML($spoof_str);
+          if ($spoof_level eq 'WARN') {
+            my $lbl = $layer_num ? "Spoof Warn (L$layer_num)" : "Spoof Warn";
+            $auth_badge = qq{ <span title="$safe_tip" style="cursor:help; background:#b06000; color:#ffffff; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:bold; margin-left:4px;">&#9888; $lbl</span>};
+          } else {
+            my $lbl = $layer_num ? "Spoof (L$layer_num)" : "Spoof";
+            $auth_badge = qq{ <span title="$safe_tip" style="cursor:help; background:#a50e0e; color:#ffffff; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:bold; margin-left:4px;">&#9888; $lbl</span>};
+          }
+        } elsif ($msg =~ /\[(.*?(?:SPF|DKIM|DMARC).*?)\]/) {
           my $report_str = $1;
           my @failures;
           push @failures, "SPF" if $report_str =~ /SPF:\s*(?!PASS)\w+/i;
@@ -242,7 +258,8 @@ sub Body($) {
           push @failures, "DMARC" if $report_str =~ /DMARC:\s*(?!PASS)\w+/i;
           if (@failures) {
             my $failed_str = join(", ", @failures);
-            $auth_badge = qq{ <span title="Authentication Failure: $report_str" style="cursor:help; background:#d9534f; color:#ffffff; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:bold; margin-left:4px;">&#9888; $failed_str</span>};
+            my $safe_tip   = escapeHTML("Authentication Failure: $report_str");
+            $auth_badge = qq{ <span title="$safe_tip" style="cursor:help; background:#d9534f; color:#ffffff; padding:1px 6px; border-radius:10px; font-size:10px; font-weight:bold; margin-left:4px;">&#9888; $failed_str</span>};
           }
         }
       }

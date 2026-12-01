@@ -422,6 +422,9 @@ EOM
   my $injected = inject_header($info{data}, 'X-MAPS-Spoof-Check: FAIL (Layer 2: test)');
   like($injected, qr/\AFrom bounce\@random-vps\.com[^\n]*\nX-MAPS-Spoof-Check: FAIL \(Layer 2: test\)\nReturn-Path:/,
     'inject_header inserts diagnostic header cleanly below mbox From_ line');
+
+  require MAPSLog;
+  ok((grep { $_ eq 'spoof' } @MAPSLog::Types), '@MAPSLog::Types includes dedicated spoof category');
 }
 
 done_testing();

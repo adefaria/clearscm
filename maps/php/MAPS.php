@@ -35,6 +35,7 @@ $lines = 10;
 $Types = array(
   "nulllist",
   "auth_failed",
+  "spoof",
   "returned",
   "whitelist",
   "blacklist",
@@ -283,11 +284,16 @@ function displayquickstats()
   $auth_failed = $dates[$today]["auth_failed"];
   $auth_failed_pct = $processed == 0 ? "0.0" :
     number_format($auth_failed / $processed * 100, 1, ".", "");
+  $spoof = $dates[$today]["spoof"];
+  $spoof_pct = $processed == 0 ? "0.0" :
+    number_format($spoof / $processed * 100, 1, ".", "");
 
   $nulllist_label = $nulllist == 0 ? "Null" :
     "<a href=\"/maps/bin/detail.cgi?type=nulllist;date=$today\">Null</a>";
   $auth_failed_label = $auth_failed == 0 ? "Auth&nbsp;Failed" :
     "<a href=\"/maps/bin/detail.cgi?type=auth_failed;date=$today\">Auth&nbsp;Failed</a>";
+  $spoof_label = $spoof == 0 ? "Spoof" :
+    "<a href=\"/maps/bin/detail.cgi?type=spoof;date=$today\">Spoof</a>";
   $returned_label = $returned == 0 ? "Returned" :
     "<a href=\"/maps/bin/detail.cgi?type=returned;date=$today\">Returned</a>";
   $whitelist_label = $whitelist == 0 ? "White" :
@@ -314,6 +320,11 @@ function displayquickstats()
     <td align="right" class="smalllabel" style="white-space:nowrap" data-stat-label="auth_failed">$auth_failed_label</td>
     <td class="smallnumber" data-stat="auth_failed">$auth_failed</td>
     <td class="smallnumber" data-stat-pct="auth_failed">$auth_failed_pct%</td>
+  </tr>
+  <tr align="right">
+    <td align="right" class="smalllabel" style="white-space:nowrap" data-stat-label="spoof">$spoof_label</td>
+    <td class="smallnumber" data-stat="spoof">$spoof</td>
+    <td class="smallnumber" data-stat-pct="spoof">$spoof_pct%</td>
   </tr>
   <tr align="right">
     <td align="right" class="smalllabel" data-stat-label="returned">$returned_label</td>

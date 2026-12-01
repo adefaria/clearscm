@@ -120,6 +120,7 @@ our @EXPORT = qw(
   SendMsg
   SetContext
   Space
+  SpoofMsg
   SubmitToSpamCop
   TriggerPostfixDomainBlock
   UpdateList
@@ -541,6 +542,13 @@ sub AddLog(%) {
 
   # Some email senders are coming in mixed case. We don't want that
   $params{sender} = $params{sender} ? lc $params{sender} : '';
+
+  if (defined $params{message} && length ($params{message}) > 255) {
+    $params{message} = substr ($params{message}, 0, 251) . '...]'
+      if $params{message} =~ /\[/ && $params{message} !~ /\]$/;
+    $params{message} = substr ($params{message}, 0, 252) . '...'
+      if length ($params{message}) > 255;
+  }
 
   $params{timestamp} = UnixDatetime2SQLDatetime (scalar (localtime));
 
@@ -3120,6 +3128,27 @@ sub AuthFailMsg(%) {
 
   return;
 }    # AuthFailMsg
+
+sub SpoofMsg(%) {
+  my (%params) = @_;
+
+  # SpoofMsg logs display-name spoof rejections under type='spoof' and forwards
+  # the incident to SpamCop without generating backscatter.
+  CheckParms (['userid', 'sender', 'subject', 'data'], \%params);
+
+  my $spoof_report = $params{spoof_report} // $params{auth_report} // 'unknown';
+
+  Logmsg (
+    userid  => $params{userid},
+    type    => 'spoof',
+    sender  => $params{sender},
+    message => "Display-name spoof [$spoof_report]",
+  );
+
+  SubmitToSpamCop ($params{data});
+
+  return;
+}    # SpoofMsg
 
 sub Whitelist ($$;$$) {
 

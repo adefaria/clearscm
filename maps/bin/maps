@@ -566,13 +566,13 @@ sub ProcessMsgs ($$$) {
 
       my $cc_target = ($opts{cc_auth_fail} && $user_email) ? $user_email : undef;
 
-      AuthFailMsg (
-        userid      => $userid,
-        sender      => $msgInfo{sender},
-        subject     => $msgInfo{subject},
-        auth_report => $spoof_res->{header},
-        data        => $msgInfo{data},
-        cc          => $cc_target,
+      SpoofMsg (
+        userid       => $userid,
+        sender       => $msgInfo{sender},
+        subject      => $msgInfo{subject},
+        spoof_report => $spoof_res->{header},
+        data         => $msgInfo{data},
+        cc           => $cc_target,
       );
 
       next;
