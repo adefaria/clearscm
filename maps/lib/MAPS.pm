@@ -25,6 +25,7 @@ use Encode;
 use MIME::Words qw(:all);
 
 use MAPSLog;
+use MAPS::Filter::DisplayNameSpoof;
 use MIME::Entity;
 use Net::SMTP;
 
@@ -115,6 +116,7 @@ our @EXPORT = qw(
   ReturnTopDomains
   SaveMsg
   SearchEmails
+  SeedDisplayNameDomain
   SendMsg
   SetContext
   Space
@@ -350,12 +352,38 @@ sub Add2Nulllist(%) {
   return $count, $msg, $sequence;
 }    # Add2Nulllist
 
+sub SeedDisplayNameDomain(%) {
+  my (%params) = @_;
+
+  return 0 unless $db && $db->{db};
+
+  my $filter = MAPS::Filter::DisplayNameSpoof->new(dbh => $db->{db});
+  return eval {
+    $filter->seed_display_name(
+      display_name => $params{display_name},
+      domain       => $params{domain} || $params{sender} || $params{org_domain},
+      source       => $params{source} || 'whitelist',
+      now          => $params{now},
+    );
+  } || 0;
+}    # SeedDisplayNameDomain
+
 sub Add2Whitelist(%) {
   my (%params) = @_;
 
   # Add2Whitelist will add an entry to the whitelist
   # First SetContext to the userid whose white list we are adding to
   SetContext ($params{userid});
+
+  # Seed display_name_domains trust map if a display name or comment was supplied
+  my $seed_name = $params{display_name} // $params{comment};
+  if (defined $seed_name && length $seed_name && defined $params{sender}) {
+    SeedDisplayNameDomain (
+      display_name => $seed_name,
+      sender       => $params{sender},
+      source       => 'whitelist',
+    );
+  }
 
   # Check if already on whitelist (includes wildcard matches)
   my ($status, $rec) = OnWhitelist ($params{sender}, $params{userid}, 0);
@@ -415,6 +443,18 @@ sub Add2Whitelist(%) {
 
   while (my $rec = $db->getnext) {
     last unless $rec->{userid};
+
+    # Live seeding hook: extract From: display name from rescued/ham-trained message
+    if (defined $rec->{data} && $rec->{data} =~ /^From:\s*([^\r\n]+)/mi) {
+      my ($dn, $addr, $dom) = MAPS::Filter::DisplayNameSpoof::parse_from_header($1);
+      if ($dn && ($dom || $rec->{sender})) {
+        SeedDisplayNameDomain (
+          display_name => $dn,
+          domain       => $dom || $rec->{sender},
+          source       => 'whitelist',
+        );
+      }
+    }
 
     $status = Whitelist ($rec->{sender}, $rec->{data});
 
@@ -1233,8 +1273,9 @@ sub _parse_header_line {
     } elsif ($info->{reply_to} =~ /(\S*)@(\S*)/) {
       $info->{reply_to} = lc ("$1\@$2");
     }    # if
-  } elsif ($line =~ /^to: (.*)/i) {
-    $info->{to} = $1;
+  } elsif ($line =~ /^to:\s*(.*)/i) {
+    $info->{to_raw} = $1;
+    $info->{to}     = $1;
 
     if ($info->{to} =~ /<(\S*)@(\S*)>/) {
       $info->{to} = lc ("$1\@$2");
@@ -1243,6 +1284,16 @@ sub _parse_header_line {
     } elsif ($info->{to} =~ /(\S*)@(\S*)/) {
       $info->{to} = lc ("$1\@$2");
     }    # if
+  } elsif ($line =~ /^cc:\s*(.*)/i) {
+    $info->{cc_raw} = $1;
+  } elsif ($line =~ /^return-path:\s*(.*)/i) {
+    $info->{return_path} = $1;
+    $info->{return_path} =~ s/^\s+|\s+$//g;
+  } elsif ($line =~ /^dkim-signature:\s*(.*)/i) {
+    my $sig = $1;
+    if ($sig =~ /\bd=([\w.-]+)/i) {
+      push @{$info->{dkim_domains}}, lc($1);
+    }
   } elsif ($line =~ /^in-reply-to:\s*(.*)/i) {
     $info->{in_reply_to} = $1;
     $info->{in_reply_to} =~ s/^\s+|\s+$//g;

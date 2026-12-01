@@ -69,6 +69,7 @@ use lib "$FindBin::Bin/../../lib";
 
 use MAPS;
 use MAPSLog;
+use MAPS::Filter::DisplayNameSpoof qw(inject_header);
 
 use Display;
 use Logger;
@@ -312,6 +313,18 @@ sub ProcessMsgs ($$$) {
       next;
     }    # if
 
+    # Live outbound seeding hook (e.g. Copy Sent to Current / BCC to self):
+    # Seed To: and Cc: recipient display names and domains into display_name_domains
+    if (lc ($msgInfo{sender}) eq lc ($user_email // '')) {
+      eval {
+        my $seeder = MAPS::Filter::DisplayNameSpoof->new (dbh => $MAPS::db->{db});
+        $seeder->seed_from_headers (
+          headers => [$msgInfo{to_raw}, $msgInfo{cc_raw}],
+          source  => 'outbound',
+        );
+      };
+    }
+
     # Discard messges coming from andrew@clearscm.com because I don't send from
     # that email address
     if (lc ($msgInfo{to} // '') eq 'andrew@clearscm.com') {
@@ -519,6 +532,55 @@ sub ProcessMsgs ($$$) {
       next;
     }    # if
 
+    # Post-authentication Display-Name Spoof & Brand-Impersonation Detection
+    my @dkim_domains;
+    push @dkim_domains, $dkim_domain if defined $dkim_domain && length $dkim_domain;
+    if ($dkim_status ne 'fail' && $msgInfo{dkim_domains} && ref $msgInfo{dkim_domains} eq 'ARRAY') {
+      push @dkim_domains, @{$msgInfo{dkim_domains}};
+    }
+
+    my $spoof_filter = MAPS::Filter::DisplayNameSpoof->new (
+      dbh           => $MAPS::db->{db},
+      ttl_days      => $opts{spoof_ttl_days}      || 540,
+      layer3_action => $opts{spoof_layer3_action} || 'quarantine',
+    );
+
+    my $spoof_res = $spoof_filter->evaluate (
+      from_header    => $msgInfo{sender_long},
+      from_address   => $msgInfo{sender},
+      from_domain    => $from_domain,
+      return_path    => $msgInfo{return_path} || $msgInfo{sender},
+      dkim_domains   => \@dkim_domains,
+      spf_status     => $spf_status,
+      dkim_status    => $dkim_status,
+      dmarc_status   => $dmarc_status,
+      is_whitelisted => 0,
+    );
+
+    if ($spoof_res && $spoof_res->{header}) {
+      $msgInfo{data} = inject_header ($msgInfo{data}, $spoof_res->{header});
+    }
+
+    if ($spoof_res && $spoof_res->{action} eq 'reject') {
+      $log->msg ("Display-name spoof rejected for $msgInfo{sender} - $spoof_res->{header}");
+
+      my $cc_target = ($opts{cc_auth_fail} && $user_email) ? $user_email : undef;
+
+      AuthFailMsg (
+        userid      => $userid,
+        sender      => $msgInfo{sender},
+        subject     => $msgInfo{subject},
+        auth_report => $spoof_res->{header},
+        data        => $msgInfo{data},
+        cc          => $cc_target,
+      );
+
+      next;
+    } elsif ($spoof_res && ($spoof_res->{action} eq 'quarantine' || $spoof_res->{action} eq 'warn')) {
+      $log->msg ("Display-name spoof check ($spoof_res->{status}) for $msgInfo{sender} - $spoof_res->{header}");
+      $auth_report = $spoof_res->{header};
+    }
+
     # Return processing (only reached if authentication passed):
     $log->msg (
       "Returning message from $msgInfo{sender} - Subject: $msgInfo{subject}");
@@ -557,6 +619,12 @@ my $user = GetUser;
 my %useropts = GetUserOptions ($userid);
 if (defined $useropts{cc_auth_fail}) {
   $opts{cc_auth_fail} = $useropts{cc_auth_fail};
+}
+if (defined $useropts{spoof_ttl_days}) {
+  $opts{spoof_ttl_days} = $useropts{spoof_ttl_days};
+}
+if (defined $useropts{spoof_layer3_action}) {
+  $opts{spoof_layer3_action} = $useropts{spoof_layer3_action};
 }
 
 MAPS::SetContext ($userid);

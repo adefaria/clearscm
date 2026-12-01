@@ -100,6 +100,19 @@ create table log (
   foreign key     (userid) references user (userid) on delete cascade
 ); -- log
 
+-- display_name_domains: Dynamic trust map of normalized display names to org domains
+create table if not exists display_name_domains (
+  normalized_name varchar (255) not null,
+  org_domain      varchar (255) not null,
+  sld_label       varchar (128) not null,
+  source          varchar (32)  not null, -- 'whitelist', 'outbound', 'ham_train'
+  hit_count       int           not null default 1,
+  first_seen      datetime      not null,
+  last_seen       datetime      not null,
+  primary key (normalized_name, org_domain),
+  index idx_dnd_name_last_seen (normalized_name, last_seen)
+); -- display_name_domains
+
 -- Create users
 -- New 8.0 syntax...
 --create user 'maps'@'localhost' identified by 'spam';
