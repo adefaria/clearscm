@@ -2,7 +2,7 @@
 
 use strict;
 use warnings;
-use Test::More tests => 24;
+use Test::More tests => 25;
 use FindBin;
 
 # Prevent test suite from sending real emails over SMTP to admin and abuse desks
@@ -71,7 +71,7 @@ is($phish1->{envelope_domain}, 'mail.sxjdms.com', 'Extracts envelope domain from
 is($phish1->{dkim_domain}, 'sxjdms.com', 'Extracts DKIM domain');
 is($phish1->{originating_ip}, '185.230.124.201', 'Extracts connecting IP from Received header');
 is($phish1->{brand}, 'Tastytrade', 'Extracts brand from display name');
-is($phish1->{offending_domain}, 'sxjdms.com', 'Identifies base domain as offending domain');
+is($phish1->{offending_domain}, 'mail.sxjdms.com', 'Preserves full offending domain including subdomain');
 ok(!$phish1->{is_protected}, 'Offending domain is correctly marked as not protected');
 
 # Fallback test: Lure with no Return-Path (must fall back to From domain)
@@ -86,6 +86,18 @@ EOM
 my $phish_fallback = ExtractPhishingDetails($from_fallback_lure);
 is($phish_fallback->{offending_domain}, 'security-paypal-update.org', 'Falls back to From domain when Return-Path is absent');
 is($phish_fallback->{brand}, 'PayPal', 'Extracts brand from From display name');
+
+# Subdomain preservation test: Must keep everything after @
+my $subdomain_lure = <<'EOM';
+Return-Path: <no-reply@ads-service.tiktok.com>
+From: TikTok Ads <no-reply@ads-service.tiktok.com>
+Subject: Account Notice
+
+Verify your account.
+EOM
+
+my $phish_sub = ExtractPhishingDetails($subdomain_lure);
+is($phish_sub->{offending_domain}, 'ads-service.tiktok.com', 'Preserves full subdomain after @ (ads-service.tiktok.com)');
 
 # Protected provider test
 my $gmail_phish = <<'EOM';

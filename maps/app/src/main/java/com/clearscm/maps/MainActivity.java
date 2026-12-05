@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
 
         addMenuButton("Returned\n0", "returned");
         addMenuButton("NoAuth\n0", "auth_failed");
+        addMenuButton("Spoof\n0", "spoof");
         addMenuButton("White\n0", "white_today");
         addMenuButton("Black\n0", "black_today");
         addMenuButton("Null\n0", "null_today");
@@ -418,8 +419,9 @@ public class MainActivity extends Activity {
         popup.getMenu().add(0, 7, 0, "7. Black List");
         popup.getMenu().add(0, 8, 0, "8. Null List");
         popup.getMenu().add(0, 9, 0, "9. Auth Fail");
-        popup.getMenu().add(0, 10, 0, "10. About");
-        popup.getMenu().add(0, 11, 0, "11. Logout");
+        popup.getMenu().add(0, 10, 0, "10. Spoof");
+        popup.getMenu().add(0, 11, 0, "11. About");
+        popup.getMenu().add(0, 12, 0, "12. Logout");
         popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
@@ -461,9 +463,12 @@ public class MainActivity extends Activity {
                 performAction(user, pass, "auth_failed");
                 return true;
             case 10:
-                showAboutDialog();
+                performAction(user, pass, "spoof");
                 return true;
             case 11:
+                showAboutDialog();
+                return true;
+            case 12:
                 isLoggedIn = false;
                 storedCookie = null;
                 storedUserid = null;
@@ -1426,11 +1431,13 @@ public class MainActivity extends Activity {
                     String url = API_URL + "?action=" + mAction + "&userid=" + storedUserid;
                     String response = sendRequest(url, "GET", null, storedCookie);
                     return "JSON:" + response;
-                } else if ("returned".equals(mAction) || "auth_failed".equals(mAction) || mAction.endsWith("_today")) {
+                } else if ("returned".equals(mAction) || "auth_failed".equals(mAction) || "spoof".equals(mAction) || mAction.endsWith("_today")) {
                     String apiAction = "returned";
                     String typeVal = "returned";
                     if ("auth_failed".equals(mAction)) {
                         typeVal = "auth_failed";
+                    } else if ("spoof".equals(mAction)) {
+                        typeVal = "spoof";
                     } else if (mAction.endsWith("_today")) {
                         typeVal = mAction.replace("_today", "");
                     }
@@ -1565,7 +1572,7 @@ public class MainActivity extends Activity {
                                                 // So action = type + "_today".
                                                 // Exception: "returned". If type is "returned", action="returned".
 
-                                                if ("returned".equals(type) || "auth_failed".equals(type)) {
+                                                if ("returned".equals(type) || "auth_failed".equals(type) || "spoof".equals(type)) {
                                                     action = type;
                                                 } else {
                                                     action = type + "_today";
@@ -1655,6 +1662,9 @@ public class MainActivity extends Activity {
                                     } else if ("auth_failed".equals(tag)) {
                                         count = data.optInt("auth_failed");
                                         label = "NoAuth";
+                                    } else if ("spoof".equals(tag)) {
+                                        count = data.optInt("spoof");
+                                        label = "Spoof";
                                     } else if ("white_today".equals(tag)) {
                                         count = data.optInt("whitelist");
                                         label = "White";
@@ -1701,6 +1711,8 @@ public class MainActivity extends Activity {
                             addStatRow(table, "Whitelist", data.optInt("whitelist"), Color.WHITE, "white_today");
                             addStatRow(table, "Auth Fail", data.optInt("auth_failed"), Color.parseColor("#FF6D00"),
                                     "auth_failed");
+                            addStatRow(table, "Spoof", data.optInt("spoof"), Color.parseColor("#C2185B"),
+                                    "spoof");
                             addStatRow(table, "Returned", data.optInt("returned"), Color.parseColor("#F4B400"),
                                     "returned");
                             addStatRow(table, "Blacklist", data.optInt("blacklist"), Color.parseColor("#4C5D69"),
@@ -1971,11 +1983,11 @@ public class MainActivity extends Activity {
 
                                     outputContainer.addView(card);
                                 }
-                            } else if ("returned".equals(mAction) || "auth_failed".equals(mAction) || mAction.endsWith("_today")) {
+                            } else if ("returned".equals(mAction) || "auth_failed".equals(mAction) || "spoof".equals(mAction) || mAction.endsWith("_today")) {
                                 if (data.length() == 0) {
                                     if (mOffset == 0) {
                                         TextView emptyView = new TextView(MainActivity.this);
-                                        String label = "auth_failed".equals(mAction) ? "Auth Failures" : ("returned".equals(mAction) ? "Returned Messages" : "Entries");
+                                        String label = "auth_failed".equals(mAction) ? "Auth Failures" : ("spoof".equals(mAction) ? "Spoofed Messages" : ("returned".equals(mAction) ? "Returned Messages" : "Entries"));
                                         emptyView.setText("No " + label + " found.");
                                         emptyView.setTextColor(Color.WHITE);
                                         emptyView.setTextSize(18);
@@ -2027,7 +2039,9 @@ public class MainActivity extends Activity {
                                         }
                                         if (authReport.isEmpty() && "auth_failed".equals(mAction)) {
                                             authReport = "SPF, DKIM, DMARC";
-                                        } else if (!authReport.isEmpty()) {
+                                        } else if (authReport.isEmpty() && "spoof".equals(mAction)) {
+                                            authReport = "Display-Name Spoof";
+                                        } else if (!authReport.isEmpty() && !"spoof".equals(mAction)) {
                                             authReport = authReport.replaceAll(":\\s*\\w+", "");
                                         }
                                         final String fAuthReport = authReport;
@@ -2232,17 +2246,18 @@ public class MainActivity extends Activity {
                                     });
                                     headerLine.addView(actionsSpinner);
                                     card.addView(headerLine);
-                                    if ("returned".equals(mAction) || "auth_failed".equals(mAction) || !comment.isEmpty()) {
+                                    if ("returned".equals(mAction) || "auth_failed".equals(mAction) || "spoof".equals(mAction) || !comment.isEmpty()) {
                                         card.addView(timestampView);
                                     }
                                     card.addView(detailsView);
 
                                     if (!fAuthReport.isEmpty() && !"null".equalsIgnoreCase(fAuthReport) && !"none".equalsIgnoreCase(fAuthReport)) {
+                                        final boolean isSpoofReport = "spoof".equals(mAction) || fAuthReport.contains("X-MAPS-Spoof-Check");
                                         Button authBtn = new Button(MainActivity.this);
-                                        authBtn.setText("Auth errors: " + fAuthReport);
+                                        authBtn.setText((isSpoofReport ? "Spoof: " : "Auth errors: ") + fAuthReport);
                                         authBtn.setTextSize(11);
                                         authBtn.setTextColor(Color.WHITE);
-                                        authBtn.setBackgroundColor(Color.parseColor("#E65100"));
+                                        authBtn.setBackgroundColor(Color.parseColor(isSpoofReport ? "#C2185B" : "#E65100"));
                                         LinearLayout.LayoutParams authBtnParams = new LinearLayout.LayoutParams(
                                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2253,21 +2268,30 @@ public class MainActivity extends Activity {
                                         authBtn.setOnClickListener(new View.OnClickListener() {
                                             @Override
                                             public void onClick(View v) {
-                                                new AlertDialog.Builder(MainActivity.this)
-                                                        .setTitle("Authentication Report")
-                                                        .setMessage("SPF / DKIM / DMARC Status:\n" + fAuthReport + "\n\n" +
-                                                                "• SPF (Sender Policy Framework): Validates sending server IP.\n" +
-                                                                "• DKIM (DomainKeys Identified Mail): Verifies cryptographic signature.\n" +
-                                                                "• DMARC: Validates alignment between SPF/DKIM and From header.\n\n" +
-                                                                "Messages failing authentication are held by MAPS to protect your inbox from spoofing.")
-                                                        .setPositiveButton("OK", null)
-                                                        .show();
+                                                if (isSpoofReport) {
+                                                    new AlertDialog.Builder(MainActivity.this)
+                                                            .setTitle("Display-Name Spoof Report")
+                                                            .setMessage("Spoof Detection Details:\n" + fAuthReport + "\n\n" +
+                                                                    "Messages with misleading display names or brand impersonation are held by MAPS to protect your inbox from spoofing.")
+                                                            .setPositiveButton("OK", null)
+                                                            .show();
+                                                } else {
+                                                    new AlertDialog.Builder(MainActivity.this)
+                                                            .setTitle("Authentication Report")
+                                                            .setMessage("SPF / DKIM / DMARC Status:\n" + fAuthReport + "\n\n" +
+                                                                    "• SPF (Sender Policy Framework): Validates sending server IP.\n" +
+                                                                    "• DKIM (DomainKeys Identified Mail): Verifies cryptographic signature.\n" +
+                                                                    "• DMARC: Validates alignment between SPF/DKIM and From header.\n\n" +
+                                                                    "Messages failing authentication are held by MAPS to protect your inbox from spoofing.")
+                                                            .setPositiveButton("OK", null)
+                                                            .show();
+                                                }
                                             }
                                         });
                                         card.addView(authBtn);
                                     }
 
-                                    if ("returned".equals(mAction) || "auth_failed".equals(mAction)) {
+                                    if ("returned".equals(mAction) || "auth_failed".equals(mAction) || "spoof".equals(mAction)) {
                                         for (int j = 0; j < messages.length(); j++) {
                                             JSONObject msg = messages.getJSONObject(j);
                                             final String msgTimestamp = msg.optString("timestamp");
@@ -2385,7 +2409,8 @@ public class MainActivity extends Activity {
                     backButton.setVisibility(View.GONE);
                 }
                 if ("white".equals(mAction) || "black".equals(mAction) || "null".equals(mAction)
-                        || "returned".equals(mAction) || mAction.endsWith("_today")) {
+                        || "returned".equals(mAction) || "auth_failed".equals(mAction) || "spoof".equals(mAction)
+                        || mAction.endsWith("_today")) {
                     navButtonsLayout.setVisibility(View.VISIBLE);
                 } else {
                     navButtonsLayout.setVisibility(View.GONE);

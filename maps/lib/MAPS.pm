@@ -2017,7 +2017,7 @@ sub ExtractPhishingDetails($) {
     $details{offending_domain} = $selected_domain;
   } else {
     $details{is_protected}     = 0;
-    $details{offending_domain} = $base_domain || $selected_domain;
+    $details{offending_domain} = $selected_domain;
   }
 
   return \%details;
@@ -2177,8 +2177,8 @@ sub ReportPhishing(%) {
       push @whois_reports, 'abuse@yahoo.com';
     }
   } else {
-    # Extract abuse from whois for the offending domain
-    my $whois_domain = $offending_domain;
+    # Extract abuse from whois for the offending domain's registrable base domain
+    my $whois_domain = GetBaseDomain ($offending_domain) || $offending_domain;
     my @whois_lines  = `timeout 5 whois $whois_domain 2>/dev/null`;
 
     for (@whois_lines) {
