@@ -14,17 +14,22 @@ else
 fi
 
 do_fetch=false
+show_all=false
 targets=()
 
 # Parse options
 for arg in "${@}"; do
   case "$arg" in
+    -a|--all)
+      show_all=true
+      ;;
     -f|--fetch)
       do_fetch=true
       ;;
     -h|--help)
-      echo "Usage: checkrepos [-f|--fetch] [repo_dir ...]"
+      echo "Usage: checkrepos [-a|--all] [-f|--fetch] [repo_dir ...]"
       echo "Checks git status across repositories in /opt, /docker, or specified paths."
+      echo "By default, only dirty repositories are shown. Use -a/--all to show all."
       exit 0
       ;;
     *)
@@ -88,7 +93,9 @@ for repo in "${targets[@]}"; do
       printf "[%sDIRTY - %s%s] %s\n" "$YELLOW" "$details" "$NC" "$repo"
       exit 1
     else
-      printf "[%sCLEAN%s] %s\n" "$GREEN" "$NC" "$repo"
+      if [ "$show_all" = true ]; then
+        printf "[%sCLEAN%s] %s\n" "$GREEN" "$NC" "$repo"
+      fi
       exit 0
     fi
   )
