@@ -12,83 +12,57 @@
 #               over a domain. Services like Let's Encrypt can then issue you
 #               domain validated TLS certificates for use to secure websites.
 #
-# See also:     https://help.dreamhost.com/hc/en-us/articles/217555707-DNS-API-commands
+# See also:     https://developers.dreamhost.com/
 #
 # Crontab:      0 0 20 Jan,Apr,Jul,Oct * certbot renew
 #
 # Note:         If you symlink /etc/letsencrypt/renewal-hooks/{pre|post|deploy}
-#               to the proper scripts then all you need is certbox renew. Also
+#               to the proper scripts then all you need is certbot renew. Also
 #               if certbot doesn't think it's time to renew certs you can force it
 #               with --force-renewal
 #
 # Author:       Andrew@DeFaria.com
 # Created:      Fri 04 Jun 2021 11:20:16 PDT
-# Modified:     Mon Oct 24 11:53:38 AM PDT 2022
+# Modified:     Mon Dec 07 2026
 # Language:     Bash
 #
-# (c) Copyright 2021, ClearSCM, Inc., all rights reserved
+# (c) Copyright 2021-2026, ClearSCM, Inc., all rights reserved
 #
 ################################################################################
-certdir=/System/Certificates
+script_dir=$(dirname "$(readlink -f "$0")")
+source "$script_dir/certbot_dreamhost.sh"
 
-mkdir -p $certdir
+init_certbot_hook
+load_dreamhost_key
+resolve_dns_zone
 
-logfile="$certdir/logs/$(basename $0).log"
-
-rm -f $logfile
-
-function log {
-    echo $1 >> $logfile
-} # log
-
-log "Starting $0"
-
-# The following are environment variables that certbot passes to us
-#
-# CERTBOT_DOMAIN:     Domain being authenticated.
-# CERTBOT_VALIDATION: Validation string for domain.
-#
-# Check that CERTBOT_DOMAIN and CERTBOT_VALIDATION have been passed in properly:
-if [ -z "$CERTBOT_DOMAIN" ]; then
-    log "CERTBOT_DOMAIN not passed in!"
-    exit 1
-else
-    log "CERTBOT_DOMAIN = $CERTBOT_DOMAIN"
-fi
-
-if [ -z "$CERTBOT_VALIDATION" ]; then
-    log "CERTBOT_VALIDATION not passed in!"
-    exit 1
-else
-    log "CERTBOT_VALIDATION = $CERTBOT_VALIDATION"
-fi
-
-# My DNS registar is Dreamhost. These variables are specific to their DNS API.
-# Yours will probably be different.
-#
-# Dreamhost key - generate at https://panel.dreamhost.com/?tree=home.api
-key=KHY6UJQXD9MEJZHR
-
-# URL where the REST endpoint is
-url="https://api.dreamhost.com/?key=$key"
-
-# Add a TXT record to domain
+# Add a TXT record to domain using DreamHost v1 API
 function addTXT {
-    log "Adding TXT record $CERTBOT_DOMAIN = $CERTBOT_VALIDATION"
-    cmd="$url&unique_id=$(uuidgen)&cmd=dns-add_record&record=_acme-challenge.$CERTBOT_DOMAIN&type=TXT&value=$CERTBOT_VALIDATION"
+    log "Adding TXT record ${DH_RECORD_NAME}.${DH_ZONE} = $CERTBOT_VALIDATION"
 
-    log "cmd = $cmd"
+    local payload
+    payload=$(jq -n \
+        --arg name "$DH_RECORD_NAME" \
+        --arg content "$CERTBOT_VALIDATION" \
+        '{records: [{name: $name, type: "TXT", fields: {content: $content}}]}')
 
-    response=$(wget -O- -q "$cmd")
+    if ! dreamhost_api_request "POST" "/dns/${DH_ZONE}" "$payload"; then
+        exit 1
+    fi
 
-    log "Response = $response"
+    log "HTTP $DH_HTTP_CODE Response = $DH_RESPONSE_BODY"
+
+    if [ "$DH_HTTP_CODE" != "200" ] && [ "$DH_HTTP_CODE" != "201" ] && [ "$DH_HTTP_CODE" != "202" ]; then
+        log "ERROR: Failed to add TXT record (HTTP $DH_HTTP_CODE)"
+        exit 1
+    fi
 } # addTXT
 
-# Verifies that the TXT record has propogated.
+# Verifies that the TXT record has propagated.
 function verifyPropagation {
     log "Enter verifyPropagation"
 
-    # We will try 20 times waiting 1 minutes in between
+    # We will try 20 times waiting 1 minute in between
     max_attempts=20
     time_between_attempts=60
 
@@ -99,8 +73,8 @@ function verifyPropagation {
         sleep $time_between_attempts
 
         ((attempt++))
-        log "Attempt #$attempt: Validating of propagation of TXT record $CERTBOT_DOMAIN"
-        TXT=$(nslookup -type=TXT _acme-challenge.$CERTBOT_DOMAIN | grep -vi "can't find" | grep $CERTBOT_DOMAIN)
+        log "Attempt #$attempt: Validating propagation of TXT record $CERTBOT_DOMAIN"
+        TXT=$(nslookup -type=TXT "_acme-challenge.$CERTBOT_DOMAIN" | grep -F "$CERTBOT_VALIDATION")
 
         if [ -n "$TXT" ]; then
             log "TXT record _acme-challenge.$CERTBOT_DOMAIN propagated"

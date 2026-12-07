@@ -10,75 +10,70 @@
 #               over a domain. Services like Let's Encrypt can then issue you
 #               domain validated TLS certificates for use to secure websites.
 #
-# See also:     https://help.dreamhost.com/hc/en-us/articles/217555707-DNS-API-commands
+# See also:     https://developers.dreamhost.com/
 #
 # Crontab:      0 0 20 Jan,Apr,Jul,Oct * certbot renew
 #
 # Author:       Andrew@DeFaria.com
 # Created:      Fri 04 Jun 2021 11:20:16 PDT
-# Modified:     Mon Oct 24 11:53:38 AM PDT 2022
+# Modified:     Mon Dec 07 2026
 # Language:     Bash
 #
-# (c) Copyright 2021, ClearSCM, Inc., all rights reserved
+# (c) Copyright 2021-2026, ClearSCM, Inc., all rights reserved
 #
 ################################################################################
-certdir="/System/Certificates"
+script_dir=$(dirname "$(readlink -f "$0")")
+source "$script_dir/certbot_dreamhost.sh"
 
-mkdir -p $certdir
+init_certbot_hook
+load_dreamhost_key
+resolve_dns_zone
 
-logfile="$certdir/logs/$(basename $0).log"
-
-rm -f $logfile
-
-function log {
-    echo $1 >> $logfile
-} # log
-
-log "Starting $0"
-
-# The following are environment variables that certbot passes to us
-#
-# CERTBOT_DOMAIN:     Domain being authenticated.
-# CERTBOT_VALIDATION: Validation string for domain
-#
-# Check that CERTBOT_DOMAIN and CERTBOT_VALIDATION have been passed in properly
-if [ -z "$CERTBOT_DOMAIN" ]; then
-    log "CERTBOT_DOMAIN not passed in!"
-    exit 1
-else
-    log "CERTBOT_DOMAIN = $CERTBOT_DOMAIN"
-fi
-
-if [ -z "$CERTBOT_VALIDATION" ]; then
-    log "CERTBOT_VALIDATION not passed in!"
-    exit 1
-else
-    log "CERTBOT_VALIDATION = $CERTBOT_VALIDATION"
-fi
-
-# My DNS registar is Dreamhost. These variables are specific to their DNS API.
-# Yours will probably be different.
-#
-# Dreamhost key - generate at https://panel.dreamhost.com/?tree=home.api
-key=KHY6UJQXD9MEJZHR
-
-# URL where the REST endpoint is
-url="https://api.dreamhost.com/?key=$key"
-
-# Remove a TXT record. Oddly you must also specify the value.
+# Remove a TXT record using DreamHost v1 API.
+# Queries GET /v1/dns/{domain} first to obtain the exact canonical `value`
+# required by DELETE /v1/dns/{domain}.
 function removeTXT {
-    log "Removing TXT record $CERTBOT_DOMAIN = $CERTBOT_VALIDATION"
-    cmd="$url&unique_id=$(uuidgen)&cmd=dns-remove_record&record=_acme-challenge.$CERTBOT_DOMAIN&type=TXT&value=$CERTBOT_VALIDATION"
-    log "cmd: $cmd"
+    log "Removing TXT record ${DH_RECORD_NAME}.${DH_ZONE} = $CERTBOT_VALIDATION"
 
-    response=$(wget -O- -q "$cmd")
+    if ! dreamhost_api_request "GET" "/dns/${DH_ZONE}?name=${DH_RECORD_NAME}&type=TXT"; then
+        exit 1
+    fi
 
-    log "Response = $response"
-    log "For some reason this has been reporting no_such_record"
-    log "Check dreamhost.com to make sure it's removed"
+    if [ "$DH_HTTP_CODE" != "200" ]; then
+        log "ERROR: Failed to list DNS records (HTTP $DH_HTTP_CODE): $DH_RESPONSE_BODY"
+        exit 1
+    fi
+
+    local canonical_value
+    canonical_value=$(echo "$DH_RESPONSE_BODY" | jq -r \
+        --arg name "$DH_RECORD_NAME" \
+        --arg content "$CERTBOT_VALIDATION" \
+        '.data[] | select(.type == "TXT" and .name == $name and (.fields.content == $content or .value == $content)) | .value' \
+        | head -n 1)
+
+    if [ -z "$canonical_value" ]; then
+        log "WARNING: No matching TXT record found for ${DH_RECORD_NAME}.${DH_ZONE} with content=$CERTBOT_VALIDATION"
+        return 0
+    fi
+
+    local payload
+    payload=$(jq -n \
+        --arg name "$DH_RECORD_NAME" \
+        --arg value "$canonical_value" \
+        '{record: {name: $name, type: "TXT", value: $value}}')
+
+    if ! dreamhost_api_request "DELETE" "/dns/${DH_ZONE}" "$payload"; then
+        exit 1
+    fi
+
+    log "HTTP $DH_HTTP_CODE Response = $DH_RESPONSE_BODY"
+
+    if [ "$DH_HTTP_CODE" != "200" ] && [ "$DH_HTTP_CODE" != "202" ]; then
+        log "ERROR: Failed to delete TXT record (HTTP $DH_HTTP_CODE)"
+        exit 1
+    fi
 } # removeTXT
 
 removeTXT
 
-# Removal is instanteous but propagation will take some time. No need to wait
-# around though...
+# Removal is asynchronous, no need to wait around though...
