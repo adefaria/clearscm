@@ -1,2 +1,2 @@
 #!/bin/sh
-exec sudo -u andrew /System/bin/speedtest.bin $@
+exec sudo -u andrew /opt/clearscm/bin/speedtest.bin $@

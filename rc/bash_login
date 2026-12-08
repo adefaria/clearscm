@@ -291,6 +291,10 @@ alias vbs="cscript //nologo"
 # Set PATH
 if [ -f ~/.rc/set_path ]; then
   source ~/.rc/set_path
+  append_to_path /opt/jobhunt/bin
+  append_to_path /opt/musictools/bin
+  append_to_path /opt/openpodgo/bin
+  append_to_path /opt/reachout/bin
 else
   echo "Warning: ~/.rc/set_path does not exist!"
 fi
