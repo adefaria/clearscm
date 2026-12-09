@@ -389,3 +389,6 @@ BW_SESSION_FILE="/run/user/$(id -u)/bitwarden/session"
 if [[ -f "$BW_SESSION_FILE" ]]; then
     export BW_SESSION=$(<"$BW_SESSION_FILE")
 fi
+
+# Open files in Antigravity IDE
+alias code='/opt/antigravity/IDE/bin/antigravity-ide -r'
