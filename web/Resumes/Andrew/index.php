@@ -277,12 +277,25 @@ if (file_exists($header_path)) {
         <td><span class="standout">Cloud Computing</span> (Classroom Only)
           EC2, IAM, S3, CloudFront, Route53, VPC, Docker
         </td>
-        <td>&nbsp;</td>
+        <td><span class="standout">AI &amp; Automation</span>
+          AI-Augmented Engineering, LLM Catalyst Analysis, UVR5 Stem Separation, Text-to-Speech (TTS)
+        </td>
         <td>&nbsp;</td>
       </tr>
 
     </tbody>
   </table>
+
+  <h2>AI Projects</h2>
+  <p>A selection of AI-powered and AI-assisted applications, mobile tools, and self-hosted utilities showcased on <a href="/aiprojects.php">defaria.com/aiprojects</a>:</p>
+  <ul>
+    <li><strong>AI Trader:</strong> Autonomous portfolio management platform driven by AI catalyst analysis and systematic risk guardrails.</li>
+    <li><strong>Andrew's Stem Splitter:</strong> AI-powered audio stem separation web tool built on Ultimate Vocal Remover (UVR5).</li>
+    <li><strong>Job Hunt &amp; Reach Out:</strong> Full-stack web applications for managing job opportunities, interview pipelines, recruiter communications, and professional networking.</li>
+    <li><strong>MAPS (Mail Authorization and Permission System):</strong> Homegrown anti-spam, email authorization, and phishing incident automation platform (Perl/PHP/MariaDB) with whitelist/blacklist filtering, raw RFC 822 spoofed-domain parsing, automated upstream abuse reporting, and guarded Postfix MTA-level domain blocking.</li>
+    <li><strong>Android Mobile Suite (Speak, CallBouncer, MAPS Mobile):</strong> Hands-free notification and clipboard text-to-speech assistant (Speak Lite &amp; Pro), a 100% offline Android call firewall with wildcard, RegEx, and international country-code filtering (CallBouncer), and the Android mobile client for MAPS (MAPS Mobile).</li>
+    <li><strong>Self-Hosted Web Utilities (Web Monitor, YouTube Download, Upload):</strong> Custom PHP and media utilities for link-view analytics, video downloading, and file management.</li>
+  </ul>
 
   <h2>Experience</h2>
 

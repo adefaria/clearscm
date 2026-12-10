@@ -133,7 +133,7 @@ try:
         ],
         [
             ("Cloud Computing", "(Classroom Only) EC2, IAM, S3, CloudFront, Route53, VPC, Docker"),
-            (None, None),
+            ("AI & Automation", "AI-Augmented Engineering, LLM Catalyst Analysis, UVR5 Stem Separation, Text-to-Speech (TTS)"),
             (None, None)
         ]
     ]
