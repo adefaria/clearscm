@@ -436,8 +436,8 @@ sub ProcessMsgs ($$$) {
         );
         $pushed = 1 if $res && $res->{success};
       };
-      if (!$pushed && -f '/opt/fuck_data_brokers/fuck_data_brokers.py') {
-        if (open my $pipe, '|-', 'python3', '/opt/fuck_data_brokers/fuck_data_brokers.py', 'ingest') {
+      if (!$pushed && -f '/opt/fdb/fuck_data_brokers.py') {
+        if (open my $pipe, '|-', 'python3', '/opt/fdb/fuck_data_brokers.py', 'ingest') {
           print $pipe $raw_msg;
           close $pipe;
         }
