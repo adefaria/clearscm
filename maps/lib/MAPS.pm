@@ -1311,6 +1311,9 @@ sub _parse_header_line {
   } elsif ($line =~ /^x-reachout-id:\s*(.*)/i) {
     $info->{x_reachout_id} = $1;
     $info->{x_reachout_id} =~ s/^\s+|\s+$//g;
+  } elsif ($line =~ /^x-fdb-ref:\s*(.*)/i) {
+    $info->{x_fdb_ref} = $1;
+    $info->{x_fdb_ref} =~ s/^\s+|\s+$//g;
   }    # if
 
   return;

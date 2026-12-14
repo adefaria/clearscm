@@ -271,6 +271,57 @@ sub CheckReachoutReply($) {
   return;
 }    # CheckReachoutReply
 
+
+sub CheckFDBReply($$) {
+  my ($info, $userid) = @_;
+  return unless $info;
+
+  my $home = $ENV{FDB_HOME} || do {
+    my @pw = getpwnam($userid || 'andrew');
+    ($pw[7] || $ENV{HOME} || '/home/andrew') . '/.fuck_data_brokers';
+  };
+  my $state_file = "$home/state.json";
+  return unless -r $state_file;
+
+  my $sender  = lc($info->{sender} // '');
+  return if $sender =~ /^(andrew\@defaria\.com|defaria\@)/i;
+
+  my $subject = $info->{subject} // '';
+  my $body    = ref($info->{data}) eq 'ARRAY' ? join('', @{$info->{data}}) : ($info->{data} // '');
+  my $x_ref   = lc($info->{x_fdb_ref} // '');
+  my ($ref)   = $x_ref =~ /^(req-[0-9a-f]{8})$/ ? ($1) : ("$subject\n$body" =~ /(req-[0-9a-f]{8})/i);
+  $ref        = lc($ref) if $ref;
+
+  my $state = eval {
+    open my $fh, '<:raw', $state_file or return;
+    local $/;
+    require JSON::PP;
+    JSON::PP->new->utf8->decode(<$fh>);
+  };
+  return unless $state && ref($state) eq 'HASH' && ref($state->{requests}) eq 'HASH';
+
+  if ($ref && $state->{requests}{$ref}) {
+    my $bkey = $state->{requests}{$ref}{broker};
+    my $bname = ($state->{brokers}{$bkey} || {})->{name} || $bkey;
+    return { ref => $ref, broker => $bname };
+  }
+
+  if ($sender && $sender =~ /\@([a-z0-9.-]+)$/) {
+    my $sdomain = $1;
+    for my $r (values %{$state->{requests}}) {
+      next unless ($r->{sent_at} || 0) > 0;
+      next if ($r->{state} // '') =~ /^(done|no_record|refused|bounced|draft)$/;
+      my $b = $state->{brokers}{$r->{broker}} || {};
+      my $bemail = lc($b->{email} // '');
+      if ($bemail eq $sender || ($bemail =~ /\@([a-z0-9.-]+)$/ && $1 eq $sdomain && $sdomain !~ /^(gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com)$/)) {
+        return { ref => $r->{ref}, broker => $b->{name} || $r->{broker} };
+      }
+    }
+  }
+
+  return;
+}    # CheckFDBReply
+
 sub ProcessMsgs ($$$) {
   my ($msgfile, $username, $user_email) = @_;
 
@@ -355,6 +406,42 @@ sub ProcessMsgs ($$$) {
 
       # Pause Reachout sequence for this target so no further automated emails are sent
       system('/opt/clearscm/bin/reachout', 'pause', $tid, '--reason', "Reply intercepted by MAPS: $msgInfo{subject}");
+    }
+
+    # Check if incoming email is a reply to an active fuck_data_brokers request
+    my $fdb_match = CheckFDBReply(\%msgInfo, $userid);
+    if ($fdb_match) {
+      my $fref   = $fdb_match->{ref};
+      my $bname  = $fdb_match->{broker} || $fref;
+      $log->msg("FDB intercept: Incoming message from $msgInfo{sender} for '$fref' ($bname)");
+
+      my ($already_white) = OnWhitelist($msgInfo{sender});
+      unless ($already_white) {
+        Add2Whitelist(
+          userid    => $userid,
+          sender    => $msgInfo{sender},
+          comment   => "FDB reply: $bname ($fref)",
+          retention => '60 days',
+        );
+        $log->msg("FDB intercept: Auto-whitelisted $msgInfo{sender} for $bname");
+      }
+
+      my $raw_msg = join('', @{$msgInfo{header} || []}) . "\n" . (ref($msgInfo{data}) eq 'ARRAY' ? join('', @{$msgInfo{data}}) : ($msgInfo{data} // ''));
+      my $pushed = 0;
+      eval {
+        require HTTP::Tiny;
+        my $res = HTTP::Tiny->new(timeout => 3)->post(
+          $ENV{FDB_WEBHOOK_URL} || 'http://127.0.0.1:8420/api/inbound/maps',
+          { content => $raw_msg, headers => { 'Content-Type' => 'message/rfc822' } }
+        );
+        $pushed = 1 if $res && $res->{success};
+      };
+      if (!$pushed && -f '/opt/fuck_data_brokers/fuck_data_brokers.py') {
+        if (open my $pipe, '|-', 'python3', '/opt/fuck_data_brokers/fuck_data_brokers.py', 'ingest') {
+          print $pipe $raw_msg;
+          close $pipe;
+        }
+      }
     }
 
     # Intercept SpamCop auto-responder confirmation emails:
