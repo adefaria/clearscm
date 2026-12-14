@@ -426,7 +426,9 @@ sub ProcessMsgs ($$$) {
         $log->msg("FDB intercept: Auto-whitelisted $msgInfo{sender} for $bname");
       }
 
-      my $raw_msg = join('', @{$msgInfo{header} || []}) . "\n" . (ref($msgInfo{data}) eq 'ARRAY' ? join('', @{$msgInfo{data}}) : ($msgInfo{data} // ''));
+      my @lines = ref($msgInfo{data}) eq 'ARRAY' ? @{$msgInfo{data}} : split(/\r?\n/, $msgInfo{data} // '');
+      shift @lines if @lines && $lines[0] =~ /^From\s+\S+/;
+      my $raw_msg = join("\n", @lines) . "\n";
       my $pushed = 0;
       eval {
         require HTTP::Tiny;
