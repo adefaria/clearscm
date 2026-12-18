@@ -17,15 +17,11 @@
 include "site-functions.php";
 include "MAPS.php";
 MAPSHeader();
-$next = (isset($_GET["next"])) ? $_GET["next"] : 0;
-$type = $_GET["type"];
-if (isset($_GET['message'])) {
-  $message = $_GET["message"];
-} else {
-  $message = '';
-} // if
+$next = isset($_GET["next"]) ? (int)$_GET["next"] : 0;
+$type = $_GET["type"] ?? "";
+$message = $_GET["message"] ?? "";
 $Type = ucfirst($type);
-$Userid = ucfirst($userid);
+$Userid = ucfirst($userid ?? "");
 ?>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-US">
 

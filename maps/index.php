@@ -2,8 +2,8 @@
 include "site-functions.php";
 include "MAPS.php";
 
-$logout = $_REQUEST['logout'];
-$errormsg = $_REQUEST['errormsg'];
+$logout = $_REQUEST['logout'] ?? null;
+$errormsg = $_REQUEST['errormsg'] ?? null;
 
 if (isset($logout)) {
   setcookie("MAPSUser", "", time() - 3600, "/maps");

@@ -22,7 +22,7 @@ include "MAPS.php";
   <title>MAPS: Space Usage</title>
   <?php
     MAPSHeader ();
-    $Userid = ucfirst ($userid);
+    $Userid = ucfirst ($userid ?? "");
   ?>
 </head>
 <body>

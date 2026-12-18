@@ -16,19 +16,19 @@ date_default_timezone_set("America/Los_Angeles");
 $VERSION = "4.1";
 
 // Get userid
-if (isset($_REQUEST["userid"])) {
-  $userid = $_REQUEST["userid"];
-} // if
+$userid = $_REQUEST["userid"] ?? null;
 $from_cookie = false;
 
-if (!isset($userid)) {
+if (!isset($userid) && isset($_COOKIE["MAPSUser"])) {
   // No userid, see if we have a cookie for it
   $userid = $_COOKIE["MAPSUser"];
   $from_cookie = true;
 
   // If we have a userid from the cookie, reset the cookie to keep the user
   // logged in for another 30 days.
-  setcookie("MAPSUser", $userid, time() + 60 * 60 * 24 * 30, "/maps");
+  if (!headers_sent()) {
+    setcookie("MAPSUser", $userid, time() + 60 * 60 * 24 * 30, "/maps");
+  }
 } // if
 
 $lines = 10;
@@ -108,6 +108,10 @@ function UserExists($userid)
     or DBError("UserExists: Unable to execute statement", $statement);
 
   $row = mysqli_fetch_array($result);
+
+  if (!$row) {
+    return -1;
+  } // if
 
   $dbuserid = $row["userid"];
   $dbpassword = $row["password"];
@@ -594,6 +598,9 @@ END;
   // Get results
   for ($i = 0; $i < $top; $i++) {
     $row = mysqli_fetch_array($result);
+    if (!$row) {
+      break;
+    } // if
     $domain = $row["domain"];
     $nbr = $row["nbr"];
 

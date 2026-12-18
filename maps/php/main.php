@@ -17,9 +17,7 @@ include "MAPS.php";
 
 OpenDB();
 
-if (isset($_REQUEST["password"])) {
-  $password = $_REQUEST["password"];
-} // if
+$password = $_REQUEST["password"] ?? "";
 
 if (isset($userid)) {
   if (!$from_cookie) {
@@ -35,7 +33,7 @@ if (isset($userid)) {
   } // if
 } else {
   header("Location: /maps/?errormsg=Please specify a username");
-  exit($result);
+  exit(1);
 } // if
 ?>
 

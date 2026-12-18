@@ -21,9 +21,9 @@ if (!isset($userid) && isset($_COOKIE["MAPSUser"])) {
   putenv("MAPS_USER=$userid");
 }
 
-$top = $_REQUEST["top"];
+$top = isset($_REQUEST["top"]) ? (int)$_REQUEST["top"] : 20;
 
-if (!$top) {
+if ($top <= 0) {
   $top = 20;
 } // if
 ?>
