@@ -1125,6 +1125,16 @@ public class MainActivity extends Activity {
         return response.toString();
     }
 
+    private String resolveReturnCategory() {
+        if (lastListAction != null && ("spoof".equals(lastListAction)
+                || "auth_failed".equals(lastListAction)
+                || "returned".equals(lastListAction)
+                || lastListAction.endsWith("_today"))) {
+            return lastListAction;
+        }
+        return "returned";
+    }
+
     private void performAction(String user, String pass, String action, String sender, String timestamp) {
         resetWebView();
         if ("search".equals(action)) {
@@ -1302,12 +1312,12 @@ public class MainActivity extends Activity {
                         isActionError = true;
                     }
 
-                    // On success, refresh the returned list
-                    mAction = "returned";
+                    // On success, refresh the active message category list
+                    mAction = resolveReturnCategory();
                     if (mDate == null || mDate.isEmpty()) {
                         mDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
                     }
-                    // Fall through to "returned" logic below
+                    // Fall through to category list logic below
                 }
 
                 if ("update_list".equals(mAction)) {
@@ -1354,8 +1364,8 @@ public class MainActivity extends Activity {
                     if (!"success".equals(json.optString("status"))) {
                         isActionError = true;
                     }
-                    // Refresh the returned list
-                    mAction = "returned";
+                    // Refresh the active message category list
+                    mAction = resolveReturnCategory();
                     if (mDate == null || mDate.isEmpty()) {
                         mDate = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
                     }

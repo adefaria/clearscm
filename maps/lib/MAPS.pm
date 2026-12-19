@@ -665,6 +665,48 @@ sub CheckEmail(;$$) {
   }    # if
 }    # CheckEmail
 
+sub _list_entry_matches ($$) {
+  my ($rec, $sender) = @_;
+
+  my $email_on_file;
+  unless ($rec->{domain}) {
+    $email_on_file = $rec->{pattern};
+  } else {
+    unless ($rec->{pattern}) {
+      $email_on_file = '@' . $rec->{domain};
+    } else {
+      $email_on_file = $rec->{pattern} . '@' . $rec->{domain};
+    }    # if
+  }    # unless
+
+  # Escape some special characters
+  $email_on_file =~ s/\@/\\@/;
+  $email_on_file =~ s/^\*/.\*/;
+  $email_on_file =~ s/(?<!\\)\+/\\+/g;
+
+  # We want to terminate the search string with a "$" iff there's an
+  # "@" in there. This is because some "email_on_file" may have no
+  # domain (e.g. "mailer-daemon" with no domain). In that case we
+  # don't want to terminate the search string with a "$" rather we
+  # wish to terminate it with an "@". But in the case of say
+  # "@ti.com" if we don't terminate the search string with "$" then
+  # "@ti.com" would also match "@tixcom.com"!
+  my $search_for =
+    $email_on_file =~ /\@/
+    ? ($email_on_file =~ /\$$/ ? $email_on_file : "$email_on_file\$")
+    : (!defined $rec->{domain} && $email_on_file !~ /\$$/)
+    ? "$email_on_file\@"
+    : $email_on_file;
+
+  my $matches = 0;
+  {
+    no warnings 'uninitialized'; ## no critic (TestingAndDebugging::ProhibitNoWarnings)
+    $matches = eval {$sender && $sender =~ /$search_for/i};
+  }
+
+  return ($matches, $email_on_file);
+}    # _list_entry_matches
+
 sub CheckOnList2 ($$;$) {
 
   # CheckOnList will check to see if the $sender is on the list.  Return 1 if
@@ -680,42 +722,10 @@ sub CheckOnList2 ($$;$) {
 
   my ($err, $errmsg) = $db->find ($table, $condition, '*', 'order by sequence');
 
-  my ($email_on_file, $rec);
+  my $rec;
 
   while ($rec = $db->getnext) {
-    unless ($rec->{domain}) {
-      $email_on_file = $rec->{pattern};
-    } else {
-      unless ($rec->{pattern}) {
-        $email_on_file = '@' . $rec->{domain};
-      } else {
-        $email_on_file = $rec->{pattern} . '@' . $rec->{domain};
-      }    # if
-    }    # unless
-
-    # Escape some special characters
-    $email_on_file =~ s/\@/\\@/;
-    $email_on_file =~ s/^\*/.\*/;
-
-    # We want to terminate the search string with a "$" iff there's an
-    # "@" in there. This is because some "email_on_file" may have no
-    # domain (e.g. "mailer-daemon" with no domain). In that case we
-    # don't want to terminate the search string with a "$" rather we
-    # wish to terminate it with an "@". But in the case of say
-    # "@ti.com" if we don't terminate the search string with "$" then
-    # "@ti.com" would also match "@tixcom.com"!
-    my $search_for =
-      $email_on_file =~ /\@/
-      ? ($email_on_file =~ /\$$/ ? $email_on_file : "$email_on_file\$")
-      : (!defined $rec->{domain} && $email_on_file !~ /\$$/)
-      ? "$email_on_file\@"
-      : $email_on_file;
-
-    my $matches = 0;
-    {
-      no warnings 'uninitialized'; ## no critic (TestingAndDebugging::ProhibitNoWarnings)
-      $matches = eval {$sender && $sender =~ /$search_for/i};
-    }
+    my ($matches) = _list_entry_matches ($rec, $sender);
 
     if ($matches) {
       $status = 1;
@@ -752,42 +762,10 @@ sub CheckOnList ($$;$) {
 
   my ($err, $errmsg) = $db->find ($table, $condition, '*', 'order by sequence');
 
-  my ($email_on_file, $rec);
+  my $rec;
 
   while ($rec = $db->getnext) {
-    unless ($rec->{domain}) {
-      $email_on_file = $rec->{pattern};
-    } else {
-      unless ($rec->{pattern}) {
-        $email_on_file = '@' . $rec->{domain};
-      } else {
-        $email_on_file = $rec->{pattern} . '@' . $rec->{domain};
-      }    # if
-    }    # unless
-
-    # Escape some special characters
-    $email_on_file =~ s/\@/\\@/;
-    $email_on_file =~ s/^\*/.\*/;
-
-    # We want to terminate the search string with a "$" iff there's an
-    # "@" in there. This is because some "email_on_file" may have no
-    # domain (e.g. "mailer-daemon" with no domain). In that case we
-    # don't want to terminate the search string with a "$" rather we
-    # wish to terminate it with an "@". But in the case of say
-    # "@ti.com" if we don't terminate the search string with "$" then
-    # "@ti.com" would also match "@tixcom.com"!
-    my $search_for =
-      $email_on_file =~ /\@/
-      ? ($email_on_file =~ /\$$/ ? $email_on_file : "$email_on_file\$")
-      : (!defined $rec->{domain} && $email_on_file !~ /\$$/)
-      ? "$email_on_file\@"
-      : $email_on_file;
-
-    my $matches = 0;
-    {
-      no warnings 'uninitialized'; ## no critic (TestingAndDebugging::ProhibitNoWarnings)
-      $matches = eval {$sender && $sender =~ /$search_for/i};
-    }
+    my ($matches, $email_on_file) = _list_entry_matches ($rec, $sender);
 
     if ($matches) {
       my $comment = $rec->{comment} ? " - $rec->{comment}" : '';
