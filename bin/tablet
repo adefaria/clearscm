@@ -3,18 +3,37 @@
 # --- Environment Configuration ---
 export PATH="/opt/android-sdk/platform-tools:/opt/android-sdk/cmdline-tools/latest/bin:$PATH"
 
-# 6666 is the custom network port on the tablet for wireless ADB
-ADB_CONNECT_PORT=6666
-#MAX_SIZE=1920
-MAX_SIZE=2048
-TABLET_IP="${1:-192.168.86.105}"
-TARGET_DEVICE="$TABLET_IP:$ADB_CONNECT_PORT"
+# 5555 is the custom network port on the device for wireless ADB
+ADB_CONNECT_PORT=5555
+SCRIPT_NAME="$(basename "$0")"
+
+case "$SCRIPT_NAME" in
+    phone)
+        MAX_SIZE=1920
+        DEFAULT_IP="192.168.86.76"
+        WINDOW_HEIGHT=1300
+        WINDOW_TITLE="scrcpy-phone"
+        ;;
+    tablet)
+        MAX_SIZE=2048
+        DEFAULT_IP="192.168.86.105"
+        WINDOW_HEIGHT=1650
+        WINDOW_TITLE="scrcpy-tablet"
+        ;;
+    *)
+        echo "[-] Error: Unknown invocation name '$SCRIPT_NAME'. Expected 'phone' or 'tablet'." >&2
+        exit 1
+        ;;
+esac
+
+DEVICE_IP="${1:-$DEFAULT_IP}"
+TARGET_DEVICE="$DEVICE_IP:$ADB_CONNECT_PORT"
 
 # Export DISPLAY if not set
 export DISPLAY="${DISPLAY:-:0}"
 
 # Pre-flight: Kill any existing stuck scrcpy windows first
-pkill -f "scrcpy.*scrcpy-tablet" > /dev/null 2>&1
+pkill -f "scrcpy.*$WINDOW_TITLE" > /dev/null 2>&1
 
 # --- Safe Cleanup Function ---
 cleanup() {
@@ -69,7 +88,7 @@ else
 fi
 
 if [ "$connected" = true ]; then
-    # Ensure tablet is awake initially
+    # Ensure device is awake initially
     adb -s "$TARGET_DEVICE" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
 
     # Save original physical screen timeout into shell variable
@@ -84,7 +103,7 @@ if [ "$connected" = true ]; then
     echo "[+] Launching optimized high-res scrcpy with physical screen blackout..."
     scrcpy -s "$TARGET_DEVICE" \
        -m $MAX_SIZE \
-       --window-height=1650 \
+       --window-height="$WINDOW_HEIGHT" \
        --turn-screen-off \
        --no-cleanup \
        --video-encoder=c2.android.avc.encoder \
@@ -94,14 +113,14 @@ if [ "$connected" = true ]; then
        --mouse=sdk \
        --keyboard=sdk \
        --stay-awake \
-       --window-title "scrcpy-tablet" > /dev/null 2>&1 &
+       --window-title "$WINDOW_TITLE" > /dev/null 2>&1 &
     SCRCPY_PID=$!
     
     # Window management loop to snap the window into place via wmctrl
     count=0
     while [ $count -lt 10 ]; do
         sleep 1
-        if wmctrl -r "scrcpy-tablet" -e 0,3840,390,-1,-1 2>/dev/null; then
+        if wmctrl -r "$WINDOW_TITLE" -e 0,3840,390,-1,-1 2>/dev/null; then
             echo "[+] Window positioned successfully."
             break
         fi
