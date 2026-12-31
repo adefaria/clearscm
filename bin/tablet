@@ -16,7 +16,7 @@ case "$SCRIPT_NAME" in
         ;;
     tablet)
         MAX_SIZE=2048
-        DEFAULT_IP="192.168.86.105"
+        DEFAULT_IP="192.168.86.106"
         WINDOW_HEIGHT=1650
         WINDOW_TITLE="scrcpy-tablet"
         ;;
